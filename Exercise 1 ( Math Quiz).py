@@ -5,6 +5,8 @@ root.title("Arithmetic Quiz")
 root.geometry("400x490")
 root.resizable(False, False)
 
+root.iconbitmap("icon.ico") # Icon was added 
+
 bgImage = PhotoImage(file="background.png") 
 c = Canvas(root, width=400, height=490, highlightthickness=0)
 c.pack()
