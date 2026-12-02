@@ -6,14 +6,12 @@ root.title("Student Manager")
 root.configure(bg="#f3e5f5")
 root.minsize(1000, 600)
 
-
-root.iconbitmap("iconmanager.ico")
-
+root.iconbitmap("iconmanager.ico") # Icon was added 
 
 title_bar = tk.Frame(root, bg="#4a148c", pady=10)
 title_bar.pack(fill="x")
 tk.Label(title_bar, text="Student Manager", font=("Arial", 22, "bold"), bg="#4a148c", fg="white").pack(anchor="w", padx=20)
-tk.Label(title_bar, text="View, sort and manage student marks and grades", font=("Arial", 10), bg="#4a148c", fg="#ce93d8").pack(anchor="w", padx=20)
+tk.Label(title_bar, text="View, search, sort and manage student marks and grades", font=("Arial", 10), bg="#4a148c", fg="#ce93d8").pack(anchor="w", padx=20)
 
 status = tk.Label(root, text="Ready", anchor="w", font=("Arial", 10), bg="#4a148c", fg="white", padx=12, pady=6)
 status.pack(side="bottom", fill="x")
@@ -21,6 +19,8 @@ status.pack(side="bottom", fill="x")
 FILENAME = "studentMarks.txt"
 
 students = []
+
+pending_delete = [None]
 
 def is_number(text):
     if text == "":
@@ -111,11 +111,43 @@ def warning(text):
 
 def start_action():
     sort_frame.pack_forget()
+    pending_delete[0] = None
 
 def clear_boxes():
     search_box.delete(0, tk.END)
     for box in boxes:
         box.delete(0, tk.END)
+
+def fill_boxes(s):
+    clear_boxes()
+    search_box.insert(0, str(s[0]))
+    for i in range(6):
+        boxes[i].insert(0, str(s[i]))
+
+def on_row_select(event):
+    chosen = table.selection()
+    if len(chosen) == 0:
+        return
+    values = table.item(chosen[0], "values")
+    for s in students:
+        if str(s[0]) == str(values[1]):
+            fill_boxes(s)
+            status.config(text="Selected " + s[1] + ". Edit the boxes and press 8 to update, or press 7 to delete.", fg="white")
+
+def live_search(event): #Help used from AI
+    pending_delete[0] = None
+    text = search_box.get().strip().lower()
+    matches = []
+    for s in students:
+        if text in s[1].lower() or text in str(s[0]):
+            matches.append(s)
+    fill_table(matches, "Showing " + str(len(matches)) + " of " + str(len(students)) + " students")
+
+def clear_all():
+    start_action()
+    clear_boxes()
+    view_all()
+    message("Boxes cleared.")
 
 def update_cards():
     card_students.config(text=str(len(students)))
@@ -157,6 +189,15 @@ def find_student():
     for s in students:
         if text == s[1].lower() or text == str(s[0]):
             return s
+    matches = []
+    for s in students:
+        if text in s[1].lower() or text in str(s[0]):
+            matches.append(s)
+    if len(matches) == 1:
+        return matches[0]
+    if len(matches) > 1:
+        warning("More than one student matches. Type more of the name or pick one from the table.")
+        return None
     warning("No student found.")
     return None
 
@@ -268,15 +309,22 @@ def add_student():
         message("Student added.")
 
 def delete_student():
-    start_action()
+    sort_frame.pack_forget()
     s = find_student()
-    if s != None:
-        students.remove(s)
-        save_file()
-        clear_boxes()
-        view_all()
-        update_cards()
-        message("Student deleted.")
+    if s == None:
+        pending_delete[0] = None
+        return
+    if pending_delete[0] is not s:
+        pending_delete[0] = s
+        warning("Click Delete again to confirm deleting " + s[1] + ".")
+        return
+    pending_delete[0] = None
+    students.remove(s)
+    save_file()
+    clear_boxes()
+    view_all()
+    update_cards()
+    message("Student deleted.")
 
 def update_student():
     start_action()
@@ -364,9 +412,16 @@ form_row.pack(fill="x", pady=(12, 0))
 search_frame = tk.LabelFrame(form_row, text=" Search ", bg="#f3e5f5", fg="#4a148c", font=("Arial", 10, "bold"), padx=10, pady=8)
 search_frame.pack(side="left", fill="y")
 
-tk.Label(search_frame, text="Name or number", bg="#f3e5f5", fg="#4a148c").pack(anchor="w")
+tk.Label(search_frame, text="Type to filter the table", bg="#f3e5f5", fg="#4a148c").pack(anchor="w")
 search_box = tk.Entry(search_frame, width=22, font=("Arial", 10))
 search_box.pack(pady=(2, 0))
+
+clear_button = tk.Button(search_frame, text="Clear boxes", command=clear_all, pady=2,
+                         bg="#7b1fa2", fg="white", activebackground="#ab47bc", activeforeground="white",
+                         font=("Arial", 10), relief="flat", cursor="hand2")
+clear_button.bind("<Enter>", on_enter)
+clear_button.bind("<Leave>", on_leave)
+clear_button.pack(fill="x", pady=(8, 0))
 
 details_frame = tk.LabelFrame(form_row, text=" Student details (for add / update) ", bg="#f3e5f5", fg="#4a148c", font=("Arial", 10, "bold"), padx=10, pady=8)
 details_frame.pack(side="left", fill="both", expand=True, padx=(12, 0))
@@ -413,7 +468,7 @@ column_ids = ["name", "number", "coursework", "exam", "percentage", "grade"]
 column_names = ["Student Name", "Student Number", "Coursework", "Exam", "Percentage", "Grade"]
 column_widths = [210, 120, 110, 90, 100, 70]
 
-table = ttk.Treeview(table_frame, columns=column_ids, show="headings", height=9)
+table = ttk.Treeview(table_frame, columns=column_ids, show="headings", height=9) #Help used from AI
 for i in range(6):
     table.heading(column_ids[i], text=column_names[i])
     if i == 0:
@@ -421,13 +476,16 @@ for i in range(6):
     else:
         table.column(column_ids[i], width=column_widths[i], anchor="center")
 
+table.bind("<<TreeviewSelect>>", on_row_select)
+search_box.bind("<KeyRelease>", live_search)
+
 table.tag_configure("A", background="#e8f5e9")
 table.tag_configure("B", background="#e3f2fd")
 table.tag_configure("C", background="#fffde7")
 table.tag_configure("D", background="#fff3e0")
 table.tag_configure("F", background="#ffebee")
 
-scrollbar = ttk.Scrollbar(table_frame, orient="vertical", command=table.yview) # Help used from AI
+scrollbar = ttk.Scrollbar(table_frame, orient="vertical", command=table.yview) #Help used from AI
 table.configure(yscrollcommand=scrollbar.set)
 scrollbar.pack(side="right", fill="y")
 table.pack(side="left", fill="both", expand=True)
