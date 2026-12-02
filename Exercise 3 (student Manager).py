@@ -1,12 +1,22 @@
 import tkinter as tk
+from tkinter import ttk
 
 root = tk.Tk()
 root.title("Student Manager")
 root.configure(bg="#f3e5f5")
-root.iconbitmap("iconmanager.ico") # Icon was added 
+root.minsize(1000, 600)
 
-title = tk.Label(root, text="Student Manager", font=("Arial", 20, "bold"), bg="#4a148c", fg="white", pady=10)
-title.pack(fill="x")
+
+root.iconbitmap("iconmanager.ico")
+
+
+title_bar = tk.Frame(root, bg="#4a148c", pady=10)
+title_bar.pack(fill="x")
+tk.Label(title_bar, text="Student Manager", font=("Arial", 22, "bold"), bg="#4a148c", fg="white").pack(anchor="w", padx=20)
+tk.Label(title_bar, text="View, sort and manage student marks and grades", font=("Arial", 10), bg="#4a148c", fg="#ce93d8").pack(anchor="w", padx=20)
+
+status = tk.Label(root, text="Ready", anchor="w", font=("Arial", 10), bg="#4a148c", fg="white", padx=12, pady=6)
+status.pack(side="bottom", fill="x")
 
 FILENAME = "studentMarks.txt"
 
@@ -94,41 +104,60 @@ def save_file():
     file.close()
 
 def message(text):
-    sort_frame.pack_forget()
-    output.delete("1.0", tk.END)
-    output.insert(tk.END, text)
+    status.config(text=text, fg="white")
 
-def show_student(s):
-    output.insert(tk.END, "Name: " + s[1] + "\n")
-    output.insert(tk.END, "Number: " + str(s[0]) + "\n")
-    output.insert(tk.END, "Coursework: " + str(coursework(s)) + "/60\n")
-    output.insert(tk.END, "Exam: " + str(s[5]) + "/100\n")
-    output.insert(tk.END, "Percentage: " + str(round(percentage(s), 1)) + "%\n")
-    output.insert(tk.END, "Grade: " + grade(s) + "\n\n")
+def warning(text):
+    status.config(text=text, fg="#ffab91")
+
+def start_action():
+    sort_frame.pack_forget()
+
+def clear_boxes():
+    search_box.delete(0, tk.END)
+    for box in boxes:
+        box.delete(0, tk.END)
+
+def update_cards():
+    card_students.config(text=str(len(students)))
+    if len(students) == 0:
+        card_average.config(text="-")
+        card_top.config(text="-")
+        return
+    add_up = 0
+    best = students[0]
+    for s in students:
+        add_up = add_up + percentage(s)
+        if percentage(s) > percentage(best):
+            best = s
+    card_average.config(text=str(round(add_up / len(students), 1)) + "%")
+    card_top.config(text=str(round(percentage(best), 1)) + "%")
+
+def fill_table(list_of_students, summary_text):
+    for row in table.get_children():
+        table.delete(row)
+    for s in list_of_students:
+        table.insert("", "end", values=(s[1], s[0], str(coursework(s)) + "/60", str(s[5]) + "/100",
+                                        str(round(percentage(s), 1)) + "%", grade(s)), tags=(grade(s),))
+    summary.config(text=summary_text)
 
 def show_list(list_of_students):
     if len(list_of_students) == 0:
-        message("There are no student records.")
+        fill_table([], "There are no student records.")
         return
-
-    message("")
     add_up = 0
     for s in list_of_students:
-        show_student(s)
         add_up = add_up + percentage(s)
-
-    output.insert(tk.END, "Number of students: " + str(len(list_of_students)) + "\n")
-    output.insert(tk.END, "Average percentage: " + str(round(add_up / len(list_of_students), 1)) + "%\n")
+    fill_table(list_of_students, "Number of students: " + str(len(list_of_students)) + "      Average percentage: " + str(round(add_up / len(list_of_students), 1)) + "%")
 
 def find_student():
     text = search_box.get().strip().lower()
     if text == "":
-        message("Type a student name or number in the search box first.")
+        warning("Type a student name or number in the search box first.")
         return None
     for s in students:
         if text == s[1].lower() or text == str(s[0]):
             return s
-    message("No student found.")
+    warning("No student found.")
     return None
 
 def code_is_used(code, ignore_student):
@@ -140,7 +169,7 @@ def code_is_used(code, ignore_student):
 def read_boxes(ignore_student):
     for i in [0, 2, 3, 4, 5]:
         if not is_number(boxes[i].get().strip()):
-            message("Code and marks must be whole numbers (0 or more).")
+            warning("Code and marks must be whole numbers (0 or more).")
             return None
 
     code = int(boxes[0].get().strip())
@@ -151,62 +180,72 @@ def read_boxes(ignore_student):
     exam = int(boxes[5].get().strip())
 
     if code < 1000 or code > 9999:
-        message("Code must be between 1000 and 9999.")
+        warning("Code must be between 1000 and 9999.")
         return None
     if code_is_used(code, ignore_student):
-        message("That code is already used by another student.")
+        warning("That code is already used by another student.")
         return None
     if name == "" or "," in name:
-        message("Name must not be empty and must not contain a comma.")
+        warning("Name must not be empty and must not contain a comma.")
         return None
     if m1 > 20 or m2 > 20 or m3 > 20:
-        message("Each coursework mark must be between 0 and 20.")
+        warning("Each coursework mark must be between 0 and 20.")
         return None
     if exam > 100:
-        message("Exam mark must be between 0 and 100.")
+        warning("Exam mark must be between 0 and 100.")
         return None
 
     return [code, name, m1, m2, m3, exam]
 
 def view_all():
+    start_action()
     show_list(students)
+    message("Showing all student records.")
 
 def view_one():
+    start_action()
     s = find_student()
     if s != None:
-        message("")
-        show_student(s)
+        fill_table([s], "Showing 1 of " + str(len(students)) + " students")
+        message("Record found for " + s[1] + ".")
 
 def highest():
+    start_action()
     if len(students) == 0:
-        message("There are no student records.")
+        warning("There are no student records.")
         return
     best = total(students[0])
     for s in students:
         if total(s) > best:
             best = total(s)
-    message("")
+    winners = []
     for s in students:
         if total(s) == best:
-            show_student(s)
+            winners.append(s)
+    fill_table(winners, "Highest total score: " + str(best) + "/160")
+    message("Showing the student with the highest total score.")
 
 def lowest():
+    start_action()
     if len(students) == 0:
-        message("There are no student records.")
+        warning("There are no student records.")
         return
     worst = total(students[0])
     for s in students:
         if total(s) < worst:
             worst = total(s)
-    message("")
+    losers = []
     for s in students:
         if total(s) == worst:
-            show_student(s)
+            losers.append(s)
+    fill_table(losers, "Lowest total score: " + str(worst) + "/160")
+    message("Showing the student with the lowest total score.")
 
 def show_sort_options():
-    sort_frame.pack(fill="x", pady=(10, 0), before=details_frame)
+    sort_frame.pack(fill="x", pady=(10, 0), before=table_frame)
 
 def open_sort_options():
+    start_action()
     message("Choose how to sort, then click the Sort button.")
     show_sort_options()
 
@@ -214,40 +253,80 @@ def sort_records():
     field = sort_field.get()
     order = sort_order.get()
     show_list(sort_students(field, order == "ascending"))
-    output.insert(tk.END, "\nSorted by " + field + " (" + order + ").")
+    message("Sorted by " + field + " (" + order + ").")
     show_sort_options()
 
 def add_student():
+    start_action()
     new = read_boxes(None)
     if new != None:
         students.append(new)
         save_file()
+        clear_boxes()
         view_all()
-        output.insert(tk.END, "\nStudent added.")
+        update_cards()
+        message("Student added.")
 
 def delete_student():
+    start_action()
     s = find_student()
     if s != None:
         students.remove(s)
         save_file()
+        clear_boxes()
         view_all()
-        output.insert(tk.END, "\nStudent deleted.")
+        update_cards()
+        message("Student deleted.")
 
 def update_student():
+    start_action()
     s = find_student()
     if s != None:
         new = read_boxes(s)
         if new != None:
             students[students.index(s)] = new
             save_file()
+            clear_boxes()
             view_all()
-            output.insert(tk.END, "\nStudent updated.")
+            update_cards()
+            message("Student updated.")
+
+def on_enter(event):
+    event.widget.config(bg="#ab47bc")
+
+def on_leave(event):
+    event.widget.config(bg="#7b1fa2")
 
 def make_button(text, command):
-    button = tk.Button(sidebar, text=text, command=command, width=22, pady=4,
+    button = tk.Button(sidebar, text=text, command=command, width=22, pady=6,
                        bg="#7b1fa2", fg="white", activebackground="#ab47bc", activeforeground="white",
-                       font=("Arial", 10), relief="flat")
-    button.pack(padx=10, pady=4)
+                       font=("Arial", 10), relief="flat", cursor="hand2")
+    button.bind("<Enter>", on_enter)
+    button.bind("<Leave>", on_leave)
+    button.pack(padx=12, pady=4)
+
+def make_card(caption, column):
+    card = tk.Frame(cards_frame, bg="white", padx=16, pady=10, highlightbackground="#ce93d8", highlightthickness=1)
+    card.grid(row=0, column=column, sticky="ew", padx=(0, 10))
+    value = tk.Label(card, text="0", font=("Arial", 20, "bold"), bg="white", fg="#4a148c")
+    value.pack(anchor="w")
+    tk.Label(card, text=caption, font=("Arial", 9), bg="white", fg="#7b1fa2").pack(anchor="w")
+    return value
+
+def make_radio(text, variable, value, row, column):
+    radio = tk.Radiobutton(sort_frame, text=text, variable=variable, value=value,
+                           bg="#f3e5f5", fg="#4a148c", activebackground="#f3e5f5", activeforeground="#4a148c",
+                           selectcolor="white", font=("Arial", 10))
+    radio.grid(row=row, column=column, sticky="w", padx=6)
+
+style = ttk.Style()
+style.theme_use("clam")
+style.configure("Treeview", background="white", fieldbackground="white", foreground="#311b92",
+                rowheight=28, font=("Arial", 10), borderwidth=0)
+style.configure("Treeview.Heading", background="#7b1fa2", foreground="white",
+                font=("Arial", 10, "bold"), relief="flat", padding=6)
+style.map("Treeview", background=[("selected", "#ce93d8")], foreground=[("selected", "#311b92")])
+style.map("Treeview.Heading", background=[("active", "#ab47bc")])
 
 body = tk.Frame(root, bg="#f3e5f5")
 body.pack(fill="both", expand=True)
@@ -255,7 +334,7 @@ body.pack(fill="both", expand=True)
 sidebar = tk.Frame(body, bg="#4a148c")
 sidebar.pack(side="left", fill="y")
 
-tk.Label(sidebar, text="MENU", font=("Arial", 12, "bold"), bg="#4a148c", fg="white", pady=10).pack()
+tk.Label(sidebar, text="MENU", font=("Arial", 12, "bold"), bg="#4a148c", fg="white", pady=12).pack()
 
 make_button("1. View all records", view_all)
 make_button("2. View one record", view_one)
@@ -267,24 +346,46 @@ make_button("7. Delete a record", delete_student)
 make_button("8. Update a record", update_student)
 
 content = tk.Frame(body, bg="#f3e5f5")
-content.pack(side="left", fill="both", expand=True, padx=10, pady=10)
+content.pack(side="left", fill="both", expand=True, padx=15, pady=15)
 
-search_frame = tk.LabelFrame(content, text=" Search (name or number) ", bg="#f3e5f5", fg="#4a148c", font=("Arial", 10, "bold"), padx=8, pady=8)
-search_frame.pack(fill="x")
+cards_frame = tk.Frame(content, bg="#f3e5f5")
+cards_frame.pack(fill="x")
+cards_frame.columnconfigure(0, weight=1)
+cards_frame.columnconfigure(1, weight=1)
+cards_frame.columnconfigure(2, weight=1)
 
-search_box = tk.Entry(search_frame, width=30)
-search_box.pack(anchor="w")
+card_students = make_card("Students in class", 0)
+card_average = make_card("Class average", 1)
+card_top = make_card("Top score", 2)
+
+form_row = tk.Frame(content, bg="#f3e5f5")
+form_row.pack(fill="x", pady=(12, 0))
+
+search_frame = tk.LabelFrame(form_row, text=" Search ", bg="#f3e5f5", fg="#4a148c", font=("Arial", 10, "bold"), padx=10, pady=8)
+search_frame.pack(side="left", fill="y")
+
+tk.Label(search_frame, text="Name or number", bg="#f3e5f5", fg="#4a148c").pack(anchor="w")
+search_box = tk.Entry(search_frame, width=22, font=("Arial", 10))
+search_box.pack(pady=(2, 0))
+
+details_frame = tk.LabelFrame(form_row, text=" Student details (for add / update) ", bg="#f3e5f5", fg="#4a148c", font=("Arial", 10, "bold"), padx=10, pady=8)
+details_frame.pack(side="left", fill="both", expand=True, padx=(12, 0))
+
+boxes = []
+count = 0
+for label in ["Code", "Name", "Coursework 1", "Coursework 2", "Coursework 3", "Exam"]:
+    row = count // 3
+    column = (count % 3) * 2
+    tk.Label(details_frame, text=label, bg="#f3e5f5", fg="#4a148c").grid(row=row, column=column, sticky="e", padx=(8, 4), pady=4)
+    box = tk.Entry(details_frame, width=12, font=("Arial", 10))
+    box.grid(row=row, column=column + 1, pady=4)
+    boxes.append(box)
+    count = count + 1
 
 sort_field = tk.StringVar(value="name")
 sort_order = tk.StringVar(value="ascending")
 
-def make_radio(text, variable, value, row, column):
-    radio = tk.Radiobutton(sort_frame, text=text, variable=variable, value=value,
-                           bg="#f3e5f5", fg="#4a148c", activebackground="#f3e5f5", activeforeground="#4a148c",
-                           selectcolor="white", font=("Arial", 10))
-    radio.grid(row=row, column=column, sticky="w", padx=6)
-
-sort_frame = tk.LabelFrame(content, text=" Sort options ", bg="#f3e5f5", fg="#4a148c", font=("Arial", 10, "bold"), padx=8, pady=8)
+sort_frame = tk.LabelFrame(content, text=" Sort options ", bg="#f3e5f5", fg="#4a148c", font=("Arial", 10, "bold"), padx=10, pady=8)
 
 tk.Label(sort_frame, text="Sort by:", bg="#f3e5f5", fg="#4a148c").grid(row=0, column=0, sticky="w")
 make_radio("Name", sort_field, "name", 0, 1)
@@ -295,39 +396,48 @@ tk.Label(sort_frame, text="Order:", bg="#f3e5f5", fg="#4a148c").grid(row=1, colu
 make_radio("Ascending", sort_order, "ascending", 1, 1)
 make_radio("Descending", sort_order, "descending", 1, 2)
 
-sort_button = tk.Button(sort_frame, text="Sort", command=sort_records, width=10,
+sort_button = tk.Button(sort_frame, text="Sort", command=sort_records, width=10, pady=4,
                         bg="#7b1fa2", fg="white", activebackground="#ab47bc", activeforeground="white",
-                        font=("Arial", 10), relief="flat")
+                        font=("Arial", 10), relief="flat", cursor="hand2")
+sort_button.bind("<Enter>", on_enter)
+sort_button.bind("<Leave>", on_leave)
 sort_button.grid(row=0, column=4, rowspan=2, padx=20)
 
-details_frame = tk.LabelFrame(content, text=" Student details (for add / update) ", bg="#f3e5f5", fg="#4a148c", font=("Arial", 10, "bold"), padx=8, pady=8)
-details_frame.pack(fill="x", pady=10)
+summary = tk.Label(content, text="", anchor="w", font=("Arial", 10, "bold"), bg="#f3e5f5", fg="#4a148c")
+summary.pack(side="bottom", fill="x", pady=(8, 0))
 
-boxes = []
-count = 0
-for label in ["Code", "Name", "Coursework 1", "Coursework 2", "Coursework 3", "Exam"]:
-    row = count // 3
-    column = (count % 3) * 2
-    tk.Label(details_frame, text=label, bg="#f3e5f5", fg="#4a148c").grid(row=row, column=column, sticky="e", padx=(8, 4), pady=4)
-    box = tk.Entry(details_frame, width=14)
-    box.grid(row=row, column=column + 1, pady=4)
-    boxes.append(box)
-    count = count + 1
+table_frame = tk.Frame(content, bg="#f3e5f5")
+table_frame.pack(fill="both", expand=True, pady=(12, 0))
 
-results_frame = tk.Frame(content, bg="#f3e5f5")
-results_frame.pack(fill="both", expand=True)
+column_ids = ["name", "number", "coursework", "exam", "percentage", "grade"]
+column_names = ["Student Name", "Student Number", "Coursework", "Exam", "Percentage", "Grade"]
+column_widths = [210, 120, 110, 90, 100, 70]
 
-scrollbar = tk.Scrollbar(results_frame)
+table = ttk.Treeview(table_frame, columns=column_ids, show="headings", height=9)
+for i in range(6):
+    table.heading(column_ids[i], text=column_names[i])
+    if i == 0:
+        table.column(column_ids[i], width=column_widths[i], anchor="w")
+    else:
+        table.column(column_ids[i], width=column_widths[i], anchor="center")
+
+table.tag_configure("A", background="#e8f5e9")
+table.tag_configure("B", background="#e3f2fd")
+table.tag_configure("C", background="#fffde7")
+table.tag_configure("D", background="#fff3e0")
+table.tag_configure("F", background="#ffebee")
+
+scrollbar = ttk.Scrollbar(table_frame, orient="vertical", command=table.yview) # Help used from AI
+table.configure(yscrollcommand=scrollbar.set)
 scrollbar.pack(side="right", fill="y")
-
-output = tk.Text(results_frame, width=70, height=18, font=("Courier", 11), bg="white", fg="#4a148c",
-                 yscrollcommand=scrollbar.set, padx=8, pady=8)
-output.pack(side="left", fill="both", expand=True)
-scrollbar.config(command=output.yview)
+table.pack(side="left", fill="both", expand=True)
 
 if load_file():
     view_all()
+    update_cards()
+    message("Loaded " + str(len(students)) + " students from " + FILENAME + ".")
 else:
-    message("Could not find " + FILENAME + ".\nPut it in the same folder you run this program from.")
+    update_cards()
+    warning("Could not find " + FILENAME + ". Put it in the same folder you run this program from.")
 
 root.mainloop()
